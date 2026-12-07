@@ -33,8 +33,11 @@ jobs:
       - name: Reject committed local secret files
         shell: bash
         run: |
-          if git ls-files | grep -E '(^|/)(\.env|\.env\.[^/]+|id_rsa|id_ed25519|credentials\.json)$'; then
-            echo "::error::A local secret/credential file is tracked. Remove it and rotate any exposed credentials."
+          tracked="$(git ls-files)"
+          bad="$(printf '%s\n' "$tracked" | grep -E '(^|/)(\.env|\.env\.[^/]+|id_rsa|id_ed25519|credentials\.json)$' | grep -Ev '(^|/)\.env\.(example|template)$' || true)"
+          if [ -n "$bad" ]; then
+            echo "::error::A local secret/credential file is tracked:"
+            printf '%s\n' "$bad"
             exit 1
           fi
           echo "No common local secret filenames are tracked."
@@ -51,8 +54,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
